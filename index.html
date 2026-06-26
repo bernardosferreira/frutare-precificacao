@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frutare — Análise de Custos & Precificação</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #16a34a;
+      --primary-dark: #15803d;
+      --primary-light: #dcfce7;
+      --bg: #f0fdf4;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --info: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 14px; min-height: 100vh;
+    }
+
+    /* HEADER */
+    .header {
+      background: linear-gradient(135deg, #14532d, #16a34a);
+      color: white; padding: 16px 22px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .header-icon {
+      width: 40px; height: 40px;
+      background: rgba(255,255,255,0.18); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .header h1 { font-size: 16px; font-weight: 700; }
+    .header p  { font-size: 11px; opacity: 0.75; margin-top: 2px; }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .sync-btn {
+      background: rgba(255,255,255,0.18); color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 5px 12px; border-radius: 20px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .sync-btn:hover { background: rgba(255,255,255,0.28); }
+    .sync-indicator {
+      font-size: 10px; opacity: 0.7;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+    .dot.loading { background: #fbbf24; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* TABS */
+    .tabs {
+      display: flex; background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px; overflow-x: auto;
+    }
+    .tab {
+      padding: 10px 16px; cursor: pointer;
+      font-size: 12px; font-weight: 600;
+      color: var(--muted); border-bottom: 2px solid transparent;
+      white-space: nowrap; transition: all 0.15s;
+    }
+    .tab:hover { color: var(--primary); }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .content { padding: 16px 20px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* LOADING */
+    .loading-screen {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 300px; gap: 14px; color: var(--muted);
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--primary-light);
+      border-top-color: var(--primary);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 13px; font-weight: 500; }
+
+    /* ERROR */
+    .error-box {
+      background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 10px; padding: 16px; color: #b91c1c;
+      font-size: 13px;
+    }
+
+    /* KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px,1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: var(--card); border-radius: 10px;
+      padding: 13px 15px; border: 1px solid var(--border);
+    }
+    .kpi-label {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); margin-bottom: 5px;
+    }
+    .kpi-value { font-size: 20px; font-weight: 800; line-height: 1.1; }
+    .kpi-sub   { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .kpi-card.green .kpi-value { color: var(--primary); }
+    .kpi-card.red   .kpi-value { color: var(--danger);  }
+    .kpi-card.blue  .kpi-value { color: var(--info);    }
+    .kpi-card.amber .kpi-value { color: var(--warning); }
+
+    /* CHARTS */
+    .charts-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-bottom: 14px;
+    }
+    @media(max-width:660px){ .charts-grid { grid-template-columns:1fr; } }
+    .chart-card {
+      background: var(--card); border-radius: 10px;
+      padding: 14px 15px; border: 1px solid var(--border);
+    }
+    .chart-card h3 { font-size: 11px; font-weight: 700; margin-bottom: 10px; }
+    .chart-container { position: relative; height: 200px; }
+
+    /* TABLE */
+    .table-card {
+      background: var(--card); border-radius: 10px;
+      border: 1px solid var(--border); overflow: hidden; margin-bottom: 14px;
+    }
+    .table-card-header {
+      padding: 11px 15px; border-bottom: 1px solid var(--border);
+      font-size: 11px; font-weight: 700;
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .data-table th {
+      text-align: left; padding: 7px 11px;
+      background: #f8fafc; color: var(--muted);
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table td { padding: 8px 11px; border-bottom: 1px solid #f1f5f9; }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #fafafa; }
+    .data-table .right { text-align: right; }
+
+    /* BADGES */
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 7px; border-radius: 999px;
+      font-size: 10px; font-weight: 600;
+    }
+    .badge-green { background:#dcfce7; color:#15803d; }
+    .badge-blue  { background:#dbeafe; color:#1d4ed8; }
+    .badge-pink  { background:#fce7f3; color:#be185d; }
+    .badge-amber { background:#fef3c7; color:#92400e; }
+    .badge-gray  { background:#f1f5f9; color:#475569; }
+    .badge-red   { background:#fee2e2; color:#b91c1c; }
+
+    /* CONFIG */
+    .config-panel {
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 13px 15px; margin-bottom: 12px;
+    }
+    .config-panel h3 { font-size: 11px; font-weight: 700; margin-bottom: 10px; }
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px,1fr));
+      gap: 9px;
+    }
+    .config-item label {
+      display: block; font-size: 10px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.4px; margin-bottom: 3px;
+    }
+    .config-item input[type="number"],
+    .config-item select {
+      width: 100%; padding: 6px 9px;
+      border: 1px solid var(--border); border-radius: 7px;
+      font-size: 12px; background: white; color: var(--text); outline: none;
+    }
+    .config-item input:focus, .config-item select:focus { border-color: var(--primary); }
+
+    /* NOTE */
+    .note-box {
+      background: #fffbeb; border: 1px solid #fde68a;
+      border-radius: 8px; padding: 8px 12px;
+      font-size: 11px; color: #92400e; margin-bottom: 12px;
+    }
+    .success-box {
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 8px; padding: 8px 12px;
+      font-size: 11px; color: #15803d; margin-bottom: 12px;
+    }
+
+    /* TIER TABLE */
+    .tier-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .tier-table th {
+      text-align: right; padding: 8px 11px;
+      background: #f8fafc; color: var(--muted);
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tier-table th:first-child { text-align: left; }
+    .tier-table td {
+      padding: 9px 11px; border-bottom: 1px solid #f1f5f9; text-align: right;
+    }
+    .tier-table td:first-child { text-align: left; font-weight: 700; }
+    .tier-table tr:last-child td { border-bottom: none; }
+    .tier-table tr:hover td { background: #fafafa; }
+    .tier-price { font-weight: 800; color: var(--primary); }
+
+    /* SECTION */
+    .section-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .section-sub   { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+
+    /* CALC */
+    .calc-section {
+      background: var(--card); border-radius: 10px;
+      border: 1px solid var(--border); padding: 15px 17px; margin-bottom: 12px;
+    }
+    .calc-section h3 { font-size: 11px; font-weight: 700; margin-bottom: 12px; }
+    .slider-row { margin-bottom: 12px; }
+    .slider-top {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 5px;
+    }
+    .slider-top span { font-size: 12px; font-weight: 600; }
+    .slider-val { font-size: 20px; font-weight: 800; color: var(--primary); }
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%;
+      height: 5px; background: var(--primary-light);
+      border-radius: 3px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 17px; height: 17px;
+      background: var(--primary); border-radius: 50%;
+      cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    .slider-marks {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--muted); margin-top: 2px;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media(max-width:600px){ .two-col { grid-template-columns:1fr; } }
+    .preset-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+    .preset-btn {
+      padding: 3px 10px; border-radius: 20px;
+      border: 1px solid var(--border); background: white;
+      font-size: 11px; font-weight: 600; cursor: pointer; color: var(--muted);
+    }
+    .preset-btn:hover, .preset-btn.active {
+      background: var(--primary); color: white; border-color: var(--primary);
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px,1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .result-card {
+      background: var(--card); border-radius: 10px;
+      padding: 13px 12px; border: 1px solid var(--border); text-align: center;
+    }
+    .result-card.highlight {
+      background: var(--primary); color: white; border-color: var(--primary-dark);
+    }
+    .result-label {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .result-card.highlight .result-label { color: rgba(255,255,255,0.75); }
+    .result-value { font-size: 19px; font-weight: 800; line-height: 1; }
+    .result-card.highlight .result-value { color: white; }
+    .result-sub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .result-card.highlight .result-sub { color: rgba(255,255,255,0.65); }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+    /* TAX BAR */
+    .tax-bar {
+      background: #fefce8; border-bottom: 1px solid #fde68a;
+      padding: 8px 20px; display: flex; align-items: center; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tax-bar-label {
+      font-size: 11px; font-weight: 700; color: #92400e;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .tax-input-wrap {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tax-input-wrap input {
+      width: 65px; padding: 4px 8px;
+      border: 1px solid #fcd34d; border-radius: 6px;
+      font-size: 13px; font-weight: 700; color: #92400e;
+      background: white; outline: none; text-align: right;
+    }
+    .tax-input-wrap input:focus { border-color: #f59e0b; }
+    .tax-input-wrap span { font-size: 12px; font-weight: 700; color: #92400e; }
+    .tax-presets { display: flex; gap: 5px; }
+    .tax-preset {
+      padding: 3px 9px; border-radius: 20px;
+      border: 1px solid #fcd34d; background: white;
+      font-size: 11px; font-weight: 600; cursor: pointer; color: #92400e;
+      transition: all 0.1s;
+    }
+    .tax-preset:hover, .tax-preset.active {
+      background: #f59e0b; color: white; border-color: #f59e0b;
+    }
+    .tax-bar-info { font-size: 10px; color: #a16207; margin-left: auto; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🍎</div>
+  <div>
+    <h1>Frutare — Análise de Custos & Precificação</h1>
+    <p>Sincronizado com o Notion · peça ao Claude para atualizar</p>
+  </div>
+  <div class="header-right">
+    <div class="sync-indicator">
+      <div class="dot loading" id="sync-dot"></div>
+      <span id="sync-label">Carregando...</span>
+    </div>
+    <button class="sync-btn" onclick="loadData()">↻ Atualizar</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('geral')">📊 Visão Geral</div>
+  <div class="tab" onclick="switchTab('faixas')">📈 Faixas de Clientes</div>
+  <div class="tab" onclick="switchTab('calc')">🧮 Simulador</div>
+  <div class="tab" onclick="switchTab('cenario')">🎯 Meu Cenário</div>
+</div>
+
+<!-- BARRA GLOBAL DE IMPOSTO -->
+<div class="tax-bar">
+  <div class="tax-bar-label">🧾 Alíquota de Imposto sobre Faturamento</div>
+  <div class="tax-input-wrap">
+    <input type="number" id="g-tax" value="15.5" min="0" max="50" step="0.5" oninput="onTaxChange()">
+    <span>%</span>
+  </div>
+  <div class="tax-presets">
+    <button class="tax-preset active" onclick="setTax(15.5)">15,5% — Simples V</button>
+    <button class="tax-preset" onclick="setTax(6)">6% — Simples III</button>
+    <button class="tax-preset" onclick="setTax(13.33)">13,33% — Lucro Presumido</button>
+  </div>
+  <div class="tax-bar-info">Incide sobre receita bruta · afeta preço, receita e lucro em todas as abas</div>
+</div>
+
+<div class="content">
+  <!-- Loading / Error -->
+  <div id="loading-screen" class="loading-screen">
+    <div class="spinner"></div>
+    <div class="loading-text">Buscando dados do Notion...</div>
+  </div>
+  <div id="error-screen" style="display:none;">
+    <div class="error-box" id="error-msg"></div>
+  </div>
+
+  <!-- Dashboard (hidden until data loads) -->
+  <div id="dashboard" style="display:none;">
+
+    <!-- TAB 1 -->
+    <div id="tab-geral" class="tab-panel active">
+      <div class="kpi-grid" id="kpi-geral"></div>
+      <div class="table-card">
+        <div class="table-card-header">📋 Levantamento de Custos — Notion (ao vivo)</div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="cost-table"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2 -->
+    <div id="tab-faixas" class="tab-panel">
+      <div class="section-title">Análise por Faixas de Clientes</div>
+      <div class="section-sub">Todos os itens com valor definido no Notion entram automaticamente no cálculo.</div>
+      <div class="config-panel">
+        <h3>⚙️ Preferências da Análise</h3>
+        <div class="config-grid">
+          <div class="config-item">
+            <label>Amortização dos investimentos pontuais</label>
+            <select id="f-amort" oninput="renderFaixas()">
+              <option value="12">12 meses</option>
+              <option value="24" selected>24 meses</option>
+              <option value="36">36 meses</option>
+              <option value="0">Não amortizar</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label>Margem de lucro desejada (%)</label>
+            <input type="number" id="f-margin" value="30" min="0" max="90" step="5" oninput="renderFaixas()">
+          </div>
+          <div class="config-item">
+            <label>Referência de clientes na faixa</label>
+            <select id="f-ref" oninput="renderFaixas()">
+              <option value="min">Mínimo (conservador)</option>
+              <option value="mid" selected>Meio da faixa (base)</option>
+              <option value="max">Máximo (otimista)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="table-card" style="margin-bottom:12px;">
+        <table class="tier-table" id="tier-table"></table>
+      </div>
+      <div class="chart-card">
+        <h3>Custo Total vs. Receita Necessária por Faixa</h3>
+        <div class="chart-container" style="height:240px;"><canvas id="tierChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- TAB 3 -->
+    <div id="tab-calc" class="tab-panel">
+      <div class="section-title">Simulador de Precificação</div>
+      <div class="section-sub">Simule exatamente quantos clientes deseja atender e descubra o preço ideal.</div>
+      <div class="calc-section">
+        <h3>🎛️ Parâmetros</h3>
+        <div class="two-col">
+          <div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <span>Número de Clientes</span>
+                <span class="slider-val" id="c-count-label">50</span>
+              </div>
+              <input type="range" id="c-slider" min="1" max="1000" value="50" oninput="onSlider()">
+              <div class="slider-marks"><span>1</span><span>250</span><span>500</span><span>750</span><span>1000</span></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+              <span style="font-size:11px;font-weight:600;">Ou digite:</span>
+              <input type="number" id="c-exact" value="50" min="1" max="9999"
+                style="width:85px;padding:4px 8px;border:1px solid var(--border);border-radius:7px;font-size:14px;font-weight:700;color:var(--primary);outline:none;"
+                oninput="onExact()">
+              <span style="font-size:11px;color:var(--muted);">clientes</span>
+            </div>
+          </div>
+          <div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <span>Margem de Lucro</span>
+                <span class="slider-val" id="c-margin-label">30%</span>
+              </div>
+              <input type="range" id="c-margin" min="0" max="80" value="30" step="5" oninput="onMarginSlider()">
+              <div class="slider-marks"><span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span></div>
+            </div>
+            <div style="margin-top:6px;">
+              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Atalhos</div>
+              <div class="preset-row">
+                <button class="preset-btn" onclick="setMargin(0)">Break-even</button>
+                <button class="preset-btn" onclick="setMargin(20)">20%</button>
+                <button class="preset-btn active" onclick="setMargin(30)">30%</button>
+                <button class="preset-btn" onclick="setMargin(50)">50%</button>
+                <button class="preset-btn" onclick="setMargin(70)">70%</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Amortização dos investimentos pontuais</div>
+        <div class="config-item" style="max-width:200px;">
+          <select id="c-amort" oninput="updateCalc()">
+            <option value="12">12 meses</option>
+            <option value="24" selected>24 meses</option>
+            <option value="36">36 meses</option>
+            <option value="0">Não amortizar</option>
+          </select>
+        </div>
+      </div>
+      <div class="result-grid" id="c-results"></div>
+      <div class="chart-card">
+        <h3>Curva de Receita, Custo e Lucro por Número de Clientes</h3>
+        <div class="chart-container" style="height:250px;"><canvas id="calcChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ──────── TAB 4 — MEU CENÁRIO ──────── -->
+    <div id="tab-cenario" class="tab-panel">
+      <div class="section-title">🎯 Análise de Cenário de Precificação</div>
+      <div class="section-sub">Defina o preço que pretende cobrar e veja o impacto real em margens, lucro e viabilidade.</div>
+
+      <div class="calc-section">
+        <h3>📋 Parâmetros do Cenário</h3>
+        <div class="two-col">
+          <!-- Preço -->
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Preço por Cliente / mês</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:13px;font-weight:700;color:var(--muted);">R$</span>
+              <input type="number" id="sc-price" value="200" min="1" max="99999" step="10"
+                style="width:130px;padding:7px 10px;border:2px solid var(--primary);border-radius:8px;font-size:20px;font-weight:800;color:var(--primary);outline:none;background:#f0fdf4;"
+                oninput="updateScenario()">
+              <span style="font-size:11px;color:var(--muted);">/cliente/mês</span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:5px;">Atalhos rápidos:
+              <span onclick="setScPrice(99)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:4px;">R$99</span>
+              <span onclick="setScPrice(149)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">R$149</span>
+              <span onclick="setScPrice(199)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">R$199</span>
+              <span onclick="setScPrice(299)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">R$299</span>
+              <span onclick="setScPrice(499)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">R$499</span>
+            </div>
+          </div>
+
+          <!-- Nº clientes -->
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Nº de Clientes Planejados</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="sc-clients" value="20" min="1" max="9999"
+                style="width:110px;padding:7px 10px;border:2px solid var(--border);border-radius:8px;font-size:20px;font-weight:800;color:var(--text);outline:none;"
+                oninput="updateScenario()">
+              <span style="font-size:11px;color:var(--muted);">clientes</span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:5px;">Atalhos:
+              <span onclick="setScClients(5)"   style="cursor:pointer;color:var(--info);font-weight:600;margin-left:4px;">5</span>
+              <span onclick="setScClients(10)"  style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">10</span>
+              <span onclick="setScClients(20)"  style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">20</span>
+              <span onclick="setScClients(50)"  style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">50</span>
+              <span onclick="setScClients(100)" style="cursor:pointer;color:var(--info);font-weight:600;margin-left:6px;">100</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Regime Tributário -->
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Regime Tributário</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button class="preset-btn sc-tax-preset active" onclick="setScTax(15.5)">Simples Nacional V — 15,5%</button>
+            <button class="preset-btn sc-tax-preset" onclick="setScTax(6)">Simples Nacional III — 6%</button>
+            <button class="preset-btn sc-tax-preset" onclick="setScTax(13.33)">Lucro Presumido — 13,33%</button>
+            <div style="display:flex;align-items:center;gap:4px;margin-left:4px;">
+              <span style="font-size:11px;color:var(--muted);">Personalizado:</span>
+              <input type="number" id="sc-tax" value="15.5" min="0" max="60" step="0.5"
+                style="width:64px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-weight:700;"
+                oninput="onScTaxChange()">
+              <span style="font-size:11px;color:var(--muted);">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Amortização -->
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Amortização dos investimentos pontuais</div>
+          <select id="sc-amort" oninput="updateScenario()"
+            style="padding:5px 10px;border:1px solid var(--border);border-radius:7px;font-size:12px;">
+            <option value="12">12 meses</option>
+            <option value="24" selected>24 meses</option>
+            <option value="36">36 meses</option>
+            <option value="0">Não amortizar</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="sc-banner" style="margin-bottom:14px;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;"></div>
+
+      <!-- KPI Results -->
+      <div class="result-grid" id="sc-results"></div>
+
+      <!-- Chart sensibilidade -->
+      <div class="chart-card">
+        <h3>Sensibilidade do Lucro e Margem por Faixa de Preço</h3>
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;">Mantendo <span id="sc-chart-n-label">20</span> clientes fixos — como o lucro e a margem variam se o preço mudar?</p>
+        <div class="chart-container" style="height:240px;"><canvas id="scenarioChart"></canvas></div>
+      </div>
+
+      <!-- Tabela de sensibilidade por Nº de clientes -->
+      <div class="chart-card" style="margin-top:14px;overflow-x:auto;">
+        <h3>Viabilidade por Nº de Clientes — Preço Fixo em <span id="sc-table-price-label">R$ 200</span></h3>
+        <table class="cost-table" style="margin-top:10px;" id="sc-sens-table">
+          <thead><tr>
+            <th>Clientes</th>
+            <th class="right">Receita Bruta</th>
+            <th class="right">Impostos</th>
+            <th class="right">Custo Total</th>
+            <th class="right">Lucro</th>
+            <th class="right">Margem %</th>
+            <th>Status</th>
+          </tr></thead>
+          <tbody id="sc-sens-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+</div><!-- /content -->
+
+<script>
+// ─────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────
+const NOTION_VIEW_URL = 'https://www.notion.so/f9a99f21f39047f29486d9cec2f9c302?v=65363b4c-7ca6-4dca-b96b-22b2189526a9';
+const TIERS = [
+  { label:'1–10',     min:1,   max:10,  mid:5   },
+  { label:'10–20',    min:10,  max:20,  mid:15  },
+  { label:'20–50',    min:20,  max:50,  mid:35  },
+  { label:'50–100',   min:50,  max:100, mid:75  },
+  { label:'100–200',  min:100, max:200, mid:150 },
+  { label:'200–500',  min:200, max:500, mid:350 },
+  { label:'500–1000', min:500, max:1000,mid:750 },
+];
+
+let COSTS = [];
+// FLAT_MONTHLY: todos os custos mensais recorrentes (fixo + por cliente com valor mensal)
+//               NÃO multiplicam por N — se diluem conforme N cresce
+// PER_USER:     custo por usuário (ex: taxas de cobrança) — multiplica por N
+let FLAT_MONTHLY = 0, PER_USER_TOTAL = 0, PONTUAL_TOT = 0;
+let calcClients = 50, calcMarginVal = 30;
+let tierChart = null, calcChart = null, scenarioChart = null;
+let lastSync = null;
+
+// ─────────────────────────────────────────
+// FORMAT
+// ─────────────────────────────────────────
+function R(v, d=0) {
+  return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits:d, maximumFractionDigits:d });
+}
+function gs(id, def='24') { const e=document.getElementById(id); return e ? e.value : def; }
+function gv(id, def=0)   { const e=document.getElementById(id); return e ? parseFloat(e.value)||def : def; }
+function amortize(period) { return period > 0 ? PONTUAL_TOT / period : 0; }
+function getTax()  { return parseFloat(document.getElementById('g-tax')?.value ?? 15.5) || 0; }
+
+// Custo total = flatEff + perUser × N
+// Break-even  = Custo total / N  (piso, sem imposto e sem margem)
+// Preço       = break-even / (1 − imposto% − margem%)
+//   → imposto incide sobre receita bruta, por isso entra no denominador junto com margem
+function totalMonthly(n, flatEff, perUser) { return flatEff + perUser * n; }
+function breakeven(n, flatEff, perUser)    { return totalMonthly(n, flatEff, perUser) / n; }
+function price(n, flatEff, perUser, margin){
+  const tax = getTax();
+  const denom = 1 - tax/100 - margin/100;
+  if (denom <= 0) return Infinity; // imposto + margem ≥ 100% → inviável
+  return breakeven(n, flatEff, perUser) / denom;
+}
+
+// ─── CONTROLES GLOBAIS DE IMPOSTO ───────
+function getTaxPresetLabel(val) {
+  if (val === 15.5)  return '15,5% — Simples V';
+  if (val === 6)     return '6% — Simples III';
+  if (val === 13.33) return '13,33% — Lucro Presumido';
+  return null;
+}
+function setTax(val) {
+  document.getElementById('g-tax').value = val;
+  syncTaxPresets(val);
+  reRenderActive();
+}
+function onTaxChange() {
+  const val = parseFloat(document.getElementById('g-tax').value) || 0;
+  syncTaxPresets(val);
+  reRenderActive();
+}
+function syncTaxPresets(val) {
+  document.querySelectorAll('.tax-preset').forEach(b => {
+    const bVal = parseFloat(b.textContent);
+    b.classList.toggle('active', Math.abs(bVal - val) < 0.01);
+  });
+}
+function reRenderActive() {
+  const idx = [...document.querySelectorAll('.tab')].findIndex(t=>t.classList.contains('active'));
+  if (idx === 0) renderGeral();
+  if (idx === 1) renderFaixas();
+  if (idx === 2) updateCalc();
+  if (idx === 3) updateScenario();
+}
+
+// ─────────────────────────────────────────
+// DADOS FALLBACK (espelho do Notion)
+// Usados quando a conexão ao Notion falha ou está indisponível.
+// Atualize aqui se editar a tabela no Notion e clicar ↻ Atualizar não funcionar.
+// ─────────────────────────────────────────
+const FALLBACK_COSTS = [
+  { name:'Contabilidade',                                    cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:490,   anual:5880,   porUser:null },
+  { name:'Google Workspace',                                 cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Fixo',        mensal:98,    anual:1131.22,porUser:null },
+  { name:'Conta Azul',                                       cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:94.33, anual:1131.96,porUser:null },
+  { name:'Associação ACATE',                                 cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:74.61, anual:895.32, porUser:null },
+  { name:'Supabase',                                         cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Por cliente', mensal:125,   anual:1500,   porUser:null },
+  { name:'Taxas de cobrança',                                cat:'Administrativo',            freq:'Recorrente', tipo:'Por cliente', mensal:null,  anual:null,   porUser:null },
+  { name:'AWS',                                              cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Por cliente', mensal:null,  anual:null,   porUser:null },
+  { name:'API do WhatsApp',                                  cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Por cliente', mensal:null,  anual:null,   porUser:6    },
+  { name:'Agentes de IA',                                    cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Por cliente', mensal:null,  anual:null,   porUser:5    },
+  { name:'API da Agrofit',                                   cat:'Infraestrutura tecnológica', freq:'Recorrente', tipo:'Fixo',        mensal:null,  anual:null,   porUser:null },
+  { name:'ADS',                                              cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:null,  anual:null,   porUser:null },
+  { name:'Plataforma de Assinatura digital',                 cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:null,  anual:null,   porUser:null },
+  { name:'Recolhimento de imposto',                          cat:'Administrativo',            freq:'Recorrente', tipo:'Fixo',        mensal:null,  anual:null,   porUser:null },
+  { name:'Founders Club',                                    cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:990,    porUser:null },
+  { name:'Domínio Go Daddy',                                 cat:'Infraestrutura tecnológica', freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:147.12, porUser:null },
+  { name:'Registre.se',                                      cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:2412,   porUser:null },
+  { name:'Taxas de abertura de CNPJ',                        cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:800,    porUser:null },
+  { name:'Lovable',                                          cat:'Infraestrutura tecnológica', freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:899.45, porUser:null },
+  { name:'Camisetas Frutare',                                cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:525,    porUser:null },
+  { name:'Eventos',                                          cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:1500,   porUser:null },
+  { name:'Materiais de divulgação para eventos + onboarding',cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:42,     porUser:null },
+  { name:'Brindes',                                          cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:112,    porUser:null },
+  { name:'Emissão de certificado A1',                        cat:'Administrativo',            freq:'Pontual',    tipo:'Fixo',        mensal:null,  anual:200,    porUser:null },
+];
+
+function parseAndApply(rows) {
+  COSTS = rows;
+  FLAT_MONTHLY = 0; PER_USER_TOTAL = 0; PONTUAL_TOT = 0;
+  COSTS.forEach(c => {
+    if (c.freq === 'Recorrente') {
+      FLAT_MONTHLY   += c.mensal  || 0;
+      PER_USER_TOTAL += c.porUser || 0;
+    }
+    if (c.freq === 'Pontual') PONTUAL_TOT += c.anual || 0;
+  });
+}
+
+function showDashboard(source) {
+  setSyncing(false, source);
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  renderGeral();
+  const idx = [...document.querySelectorAll('.tab')].findIndex(t=>t.classList.contains('active'));
+  if (idx === 1) renderFaixas();
+  if (idx === 2) updateCalc();
+  if (idx === 3) updateScenario();
+}
+
+// ─────────────────────────────────────────
+// CARREGAR DADOS
+// Usa os dados embutidos (FALLBACK_COSTS), sincronizados manualmente com o Notion.
+// Para atualizar após mudanças no Notion, peça ao Claude para atualizar o artifact.
+// ─────────────────────────────────────────
+function loadData() {
+  parseAndApply(FALLBACK_COSTS);
+  lastSync = new Date('2026-06-24T00:00:00');
+  showDashboard('local');
+}
+
+function setSyncing(loading, source) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  if (loading) {
+    dot.className = 'dot loading';
+    lbl.textContent = 'Carregando...';
+  } else {
+    dot.className = 'dot';
+    lbl.textContent = 'Dados de 25/05/2026';
+  }
+}
+
+// ─────────────────────────────────────────
+// TAB SWITCHING
+// ─────────────────────────────────────────
+function switchTab(id) {
+  ['geral','faixas','calc','cenario'].forEach((t,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', t===id);
+    document.getElementById('tab-'+t).classList.toggle('active', t===id);
+  });
+  if (id==='faixas')  renderFaixas();
+  if (id==='calc')    updateCalc();
+  if (id==='cenario') updateScenario();
+}
+
+// ─────────────────────────────────────────
+// TAB 1 — VISÃO GERAL
+// ─────────────────────────────────────────
+function renderGeral() {
+  const amort24  = PONTUAL_TOT / 24;
+  const flatEff  = FLAT_MONTHLY + amort24;
+
+  // KPIs
+  const tax = getTax();
+  const refN = 50; // referência para mostrar preço sugerido nos KPIs
+  const spRef = price(refN, flatEff, PER_USER_TOTAL, 30);
+  document.getElementById('kpi-geral').innerHTML = [
+    { label:'Custos de Plataforma/mês',   value:R(FLAT_MONTHLY,2),  sub:'Mensais fixos — diluem com mais clientes',      cls:'red'   },
+    { label:'Custo por Usuário',          value:R(PER_USER_TOTAL,2),sub:'Multiplica pelo nº de clientes',                cls:'blue'  },
+    { label:'Investimentos Pontuais',     value:R(PONTUAL_TOT,2),   sub:'≈ '+R(amort24,0)+'/mês (amort. 24m)',           cls:'amber' },
+    { label:'Alíquota de Imposto Atual',  value:tax.toLocaleString('pt-BR')+'%', sub:'Incide sobre receita bruta',       cls:'', extra:'tax' },
+    { label:'Custo Efetivo de Plataforma',value:R(flatEff,0),        sub:'Plataforma + amortização 24 meses',            cls:'green' },
+    { label:'Preço Sugerido (50 cl. / 30%)',value:R(spRef,2),        sub:`imposto ${tax}% + margem 30% já incluídos`,    cls:'green' },
+  ].map(k=>`
+    <div class="kpi-card ${k.cls}" ${k.extra==='tax'?'style="border-color:#fcd34d;background:#fffbeb;"':''}>
+      <div class="kpi-label" ${k.extra==='tax'?'style="color:#a16207;"':''}>${k.label}</div>
+      <div class="kpi-value" ${k.extra==='tax'?'style="color:#d97706;"':''}>${k.value}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+
+  // Cost table
+  const catBadge  = c => c==='Administrativo'?'badge-blue':'badge-pink';
+  const tipoBadge = t => t==='Fixo'?'badge-green':'badge-amber';
+  const freqBadge = f => f==='Recorrente'?'badge-gray':'badge-red';
+
+  const nd = '<span style="color:var(--muted);font-style:italic">—</span>';
+  document.getElementById('cost-table').innerHTML = `
+    <thead><tr>
+      <th>Sistema / Item</th>
+      <th>Categoria</th>
+      <th>Frequência</th>
+      <th>Modelo</th>
+      <th class="right">Custo Mensal Total</th>
+      <th class="right">Custo por Usuário</th>
+      <th class="right">Custo Anual / Pontual</th>
+    </tr></thead>
+    <tbody>${COSTS.map(c => {
+      const m  = (c.mensal  != null && c.mensal  > 0) ? R(c.mensal,2)  : nd;
+      const pu = (c.porUser != null && c.porUser > 0) ? R(c.porUser,2) : nd;
+      const a  = (c.anual   != null && c.anual   > 0)
+        ? R(c.anual,2) + (c.freq==='Pontual'?' <span style="color:var(--muted);font-size:10px">(pontual)</span>':'')
+        : nd;
+      return `<tr>
+        <td style="font-weight:600">${c.name}</td>
+        <td><span class="badge ${catBadge(c.cat)}">${c.cat||'—'}</span></td>
+        <td><span class="badge ${freqBadge(c.freq)}">${c.freq||'—'}</span></td>
+        <td><span class="badge ${tipoBadge(c.tipo)}">${c.tipo||'—'}</span></td>
+        <td class="right">${m}</td>
+        <td class="right" style="color:${c.porUser>0?'var(--info)':'inherit'}">${pu}</td>
+        <td class="right">${a}</td>
+      </tr>`;
+    }).join('')}</tbody>`;
+
+}
+
+// ─────────────────────────────────────────
+// TAB 2 — FAIXAS
+// ─────────────────────────────────────────
+function renderFaixas() {
+  const period  = parseInt(gs('f-amort','24'));
+  const flatEff = FLAT_MONTHLY + amortize(period); // plataforma + amort — não escala
+  const perUser = PER_USER_TOTAL;                   // multiplica por N
+  const margin  = gv('f-margin',30);
+  const refKey  = gs('f-ref','mid');
+
+  const tax = getTax();
+  // Table
+  const thead = `<thead><tr>
+    <th>Faixa</th>
+    <th class="right">Plataforma/mês</th>
+    <th class="right">Variável (×clientes)</th>
+    <th class="right">Custo Total/mês</th>
+    <th class="right">Break-even/cliente</th>
+    <th class="right">Preço Sugerido/cliente<br><span style="font-weight:400;font-size:9px;text-transform:none">(imposto ${tax}% + margem ${margin}%)</span></th>
+    <th class="right">Receita Mín./mês</th>
+  </tr></thead>`;
+
+  const tbody = TIERS.map(t => {
+    const n   = refKey==='min'?t.min : refKey==='max'?t.max : t.mid;
+    const tot = totalMonthly(n, flatEff, perUser);
+    const be  = breakeven(n, flatEff, perUser);
+    const sp  = price(n, flatEff, perUser, margin);
+    const rec = sp * n;
+    return `<tr>
+      <td><span style="color:var(--primary)">${t.label}</span> <span style="font-size:10px;color:var(--muted)">clientes</span></td>
+      <td class="right">${R(flatEff,0)}</td>
+      <td class="right">${R(perUser*n,0)}</td>
+      <td class="right" style="font-weight:700">${R(tot,0)}</td>
+      <td class="right">${R(be,2)}</td>
+      <td class="right tier-price">${R(sp,2)}</td>
+      <td class="right">${R(rec,0)}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tier-table').innerHTML = thead + '<tbody>'+tbody+'</tbody>';
+
+  // Chart
+  const labels   = TIERS.map(t=>t.label);
+  const nValues  = TIERS.map(t=>refKey==='min'?t.min:refKey==='max'?t.max:t.mid);
+  const custos   = nValues.map(n=>totalMonthly(n,flatEff,perUser));
+  const receitas = nValues.map(n=>price(n,flatEff,perUser,margin)*n);
+
+  if (tierChart) tierChart.destroy();
+  tierChart = new Chart(document.getElementById('tierChart'), {
+    data:{
+      labels,
+      datasets:[
+        { type:'bar',  label:'Custo Total (R$/mês)',       data:custos,   backgroundColor:'rgba(239,68,68,0.7)', borderRadius:5, order:2 },
+        { type:'line', label:'Receita Necessária (R$/mês)',data:receitas, borderColor:'#16a34a',
+          backgroundColor:'rgba(22,163,74,0.08)', borderWidth:2.5, pointRadius:5, fill:true, order:1 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ position:'bottom', labels:{boxWidth:11, font:{size:11}} },
+        tooltip:{ callbacks:{ label:c=>` ${c.dataset.label}: ${R(c.raw,0)}` } }
+      },
+      scales:{
+        y:{ grid:{color:'#f1f5f9'}, ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')} },
+        x:{ grid:{display:false} }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────
+// TAB 3 — SIMULADOR
+// ─────────────────────────────────────────
+function onSlider() {
+  calcClients = parseInt(document.getElementById('c-slider').value);
+  document.getElementById('c-count-label').textContent = calcClients;
+  document.getElementById('c-exact').value = calcClients;
+  updateCalc();
+}
+function onExact() {
+  calcClients = Math.max(1, parseInt(document.getElementById('c-exact').value)||1);
+  document.getElementById('c-slider').value = Math.min(calcClients, 1000);
+  document.getElementById('c-count-label').textContent = calcClients;
+  updateCalc();
+}
+function onMarginSlider() {
+  calcMarginVal = parseInt(document.getElementById('c-margin').value);
+  document.getElementById('c-margin-label').textContent = calcMarginVal+'%';
+  syncPresetBtns();
+  updateCalc();
+}
+function setMargin(val) {
+  calcMarginVal = val;
+  document.getElementById('c-margin').value = val;
+  document.getElementById('c-margin-label').textContent = val+'%';
+  syncPresetBtns();
+  updateCalc();
+}
+function syncPresetBtns() {
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    const bv = b.textContent.trim();
+    b.classList.toggle('active',
+      (bv==='Break-even' && calcMarginVal===0) || bv===calcMarginVal+'%'
+    );
+  });
+}
+
+function updateCalc() {
+  const n       = calcClients;
+  const period  = parseInt(gs('c-amort','24'));
+  const amortMensal = amortize(period);              // custo mensal dos gastos pontuais
+  const flatEff = FLAT_MONTHLY + amortMensal;        // plataforma + amort — não multiplica por N
+  const perUser = PER_USER_TOTAL;                    // multiplica por N
+  const margin  = calcMarginVal;
+
+  // Decomposição dos custos
+  const custoRec    = FLAT_MONTHLY + perUser * n;    // gastos recorrentes para N clientes
+  const custoPont   = amortMensal;                   // parcela mensal dos gastos pontuais
+  const tot         = custoRec + custoPont;          // custo total (= totalMonthly)
+  const be          = breakeven(n, flatEff, perUser);
+  const sp          = price(n, flatEff, perUser, margin);
+  const rev         = sp * n;
+  const lucro       = rev - tot;
+
+  const tax = getTax();
+  document.getElementById('c-results').innerHTML = [
+    { label:'Custo Mensal — Gastos Pontuais',   value:R(custoPont,2),  sub:`amortiz. em ${period||'—'} meses`,              cls:'', color:null },
+    { label:'Custo Mensal — Gastos Recorrentes',value:R(custoRec,0),   sub:`plataforma + ${R(perUser,0)}×${n}cl`,           cls:'', color:null },
+    { label:'Custo Total Mensal Estimado',       value:R(tot,0),        sub:`para ${n} clientes`,                            cls:'', color:null },
+    { label:'Break-even / Cliente',             value:R(be,2),         sub:'sem imposto e sem margem',                      cls:'', color:null },
+    { label:'Preço Sugerido / Cliente',         value:R(sp,2),         sub:`imposto ${tax}% + margem ${margin}% incluídos`, cls:'highlight', color:null },
+    { label:'Receita Mensal Mínima',            value:R(rev,0),        sub:`${n} × ${R(sp,2)}`,                             cls:'', color:null },
+    { label:'Lucro Mensal Est.',                value:R(lucro,0),      sub:'após custos e impostos',                        cls:'', color:lucro>=0?'var(--primary)':'var(--danger)' },
+  ].map(k=>`
+    <div class="result-card ${k.cls}">
+      <div class="result-label">${k.label}</div>
+      <div class="result-value" ${k.color?`style="color:${k.color}"`:''}>${k.value}</div>
+      <div class="result-sub">${k.sub}</div>
+    </div>`).join('');
+
+  // Chart — eixo Y esquerdo: totais (R$/mês) | eixo Y direito: preço/cliente
+  const pts   = [1,5,10,20,35,50,75,100,150,200,300,500,750,1000];
+  const cArr  = pts.map(p=>totalMonthly(p,flatEff,perUser));
+  const rArr  = pts.map(p=>price(p,flatEff,perUser,margin)*p);
+  const lArr  = rArr.map((r,i)=>r-cArr[i]);
+  const spArr = pts.map(p=>price(p,flatEff,perUser,margin));  // preço/cliente — eixo direito
+
+  if (calcChart) calcChart.destroy();
+  calcChart = new Chart(document.getElementById('calcChart'), {
+    type:'line',
+    data:{
+      labels: pts,
+      datasets:[
+        {
+          label:'Receita (R$/mês)',
+          data:rArr, yAxisID:'y',
+          borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,0.06)',
+          borderWidth:2.5, pointRadius:3, fill:true,
+        },
+        {
+          label:'Custo Total (R$/mês)',
+          data:cArr, yAxisID:'y',
+          borderColor:'#ef4444',
+          borderWidth:2, borderDash:[5,3], pointRadius:3, fill:false,
+        },
+        {
+          label:'Lucro (R$/mês)',
+          data:lArr, yAxisID:'y',
+          borderColor:'#3b82f6',
+          borderWidth:2, pointRadius:3, fill:false,
+        },
+        {
+          label:`Preço Sugerido/cliente — imp.${getTax()}% + mg.${margin}% (R$)`,
+          data:spArr, yAxisID:'y2',
+          borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.06)',
+          borderWidth:2.5, pointRadius:3, fill:false,
+          borderDash:[3,2],
+        },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'bottom', labels:{boxWidth:11, font:{size:11}} },
+        tooltip:{
+          callbacks:{
+            label: c => {
+              const isPrice = c.datasetIndex === 3;
+              return ` ${c.dataset.label}: ${R(c.raw, isPrice?2:0)}`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{
+          title:{ display:true, text:'Nº de Clientes', font:{size:11} },
+          grid:{ display:false }
+        },
+        y:{
+          position:'left',
+          grid:{ color:'#f1f5f9' },
+          ticks:{ callback:v=>'R$'+v.toLocaleString('pt-BR') },
+          title:{ display:true, text:'Totais (R$/mês)', font:{size:10}, color:'#64748b' }
+        },
+        y2:{
+          position:'right',
+          grid:{ drawOnChartArea:false },
+          ticks:{ callback:v=>'R$'+v.toLocaleString('pt-BR') },
+          title:{ display:true, text:'Preço/cliente (R$)', font:{size:10}, color:'#f59e0b' }
+        }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────
+// TAB 4 — MEU CENÁRIO
+// ─────────────────────────────────────────
+function setScPrice(v) {
+  document.getElementById('sc-price').value = v;
+  updateScenario();
+}
+function setScClients(v) {
+  document.getElementById('sc-clients').value = v;
+  updateScenario();
+}
+function setScTax(val) {
+  document.getElementById('sc-tax').value = val;
+  document.querySelectorAll('.sc-tax-preset').forEach(b => {
+    const txt = b.textContent;
+    b.classList.toggle('active', txt.includes(val.toString().replace('.',',')));
+  });
+  updateScenario();
+}
+function onScTaxChange() {
+  document.querySelectorAll('.sc-tax-preset').forEach(b => b.classList.remove('active'));
+  updateScenario();
+}
+
+function updateScenario() {
+  const preco  = parseFloat(document.getElementById('sc-price')?.value)   || 0;
+  const n      = parseInt(document.getElementById('sc-clients')?.value)    || 1;
+  const tax    = parseFloat(document.getElementById('sc-tax')?.value)      || 0;
+  const period = parseInt(document.getElementById('sc-amort')?.value       || '24');
+
+  const amortMensal  = amortize(period);
+  const flatEff      = FLAT_MONTHLY + amortMensal;
+  const perUser      = PER_USER_TOTAL;
+
+  const custoTotal   = totalMonthly(n, flatEff, perUser);
+  const bePerClient  = breakeven(n, flatEff, perUser);
+  const recBruta     = preco * n;
+  const impostos     = recBruta * tax / 100;
+  const lucro        = recBruta - impostos - custoTotal;
+  const margemPct    = recBruta > 0 ? lucro / recBruta * 100 : -Infinity;
+  const lucroAnual   = lucro * 12;
+  const recAnual     = recBruta * 12;
+
+  // Clientes mínimos para break-even a esse preço
+  const recLiqPerCl  = preco * (1 - tax / 100) - perUser;   // receita líq. incremental por cliente
+  let beClients = null;
+  if (recLiqPerCl > 0) beClients = Math.ceil(flatEff / recLiqPerCl);
+
+  const isViavel = lucro >= 0;
+  const pctVsBreakEven = bePerClient > 0 ? ((preco - bePerClient) / bePerClient * 100) : 0;
+
+  // Banner de status
+  const banner = document.getElementById('sc-banner');
+  if (isViavel) {
+    banner.style.background = '#dcfce7'; banner.style.color = '#15803d'; banner.style.border = '1px solid #86efac';
+    banner.innerHTML = `✅ Cenário <strong>VIÁVEL</strong> com ${n} clientes a ${R(preco,2)}/cl — Lucro mensal de ${R(lucro,0)} · Margem ${margemPct.toFixed(1)}%`;
+  } else {
+    banner.style.background = '#fee2e2'; banner.style.color = '#b91c1c'; banner.style.border = '1px solid #fca5a5';
+    const falta = beClients !== null ? ` Você precisa de pelo menos <strong>${beClients} clientes</strong> para cobrir os custos.` : '';
+    banner.innerHTML = `⚠️ Cenário <strong>INVIÁVEL</strong> com ${n} clientes a ${R(preco,2)}/cl — Prejuízo mensal de ${R(Math.abs(lucro),0)}.${falta}`;
+  }
+
+  // Label do gráfico e tabela
+  const nlEl = document.getElementById('sc-chart-n-label');
+  if (nlEl) nlEl.textContent = n;
+  const tpEl = document.getElementById('sc-table-price-label');
+  if (tpEl) tpEl.textContent = R(preco,2);
+
+  // KPI cards
+  document.getElementById('sc-results').innerHTML = [
+    { label:'Custo Total Mensal',          value: R(custoTotal,0),      sub: `plataforma + amort. + ${n}× R$${perUser}/cl`,                    cls:'' },
+    { label:'Break-even / Cliente',        value: R(bePerClient,2),     sub: preco>0 ? (preco>=bePerClient?`✅ seu preço cobre em ${pctVsBreakEven.toFixed(0)}% acima`:`⚠️ seu preço está abaixo do break-even`) : '—', cls:'' },
+    { label:'Receita Bruta Mensal',        value: R(recBruta,0),        sub: `${n} × ${R(preco,2)}`,                                           cls:'' },
+    { label:'Impostos sobre Faturamento',  value: R(impostos,0),        sub: `${tax}% sobre receita bruta`,                                    cls:'', color:'#b45309' },
+    { label:'Lucro Mensal Est.',           value: R(lucro,0),           sub: 'receita bruta − impostos − custos',                              cls: isViavel?'highlight':'red', color: isViavel?null:'var(--danger)' },
+    { label:'Margem Líquida',             value: isFinite(margemPct)?margemPct.toFixed(1)+'%':'—', sub: 'sobre receita bruta',               cls:'', color: margemPct>=20?'var(--primary)':margemPct>=0?'#d97706':'var(--danger)' },
+    { label:'Clientes p/ Break-even',      value: beClients!==null?beClients+' cl':'∞',  sub:`a R$ ${preco.toLocaleString('pt-BR',{minimumFractionDigits:2})}/cl`,cls:'' },
+    { label:'Lucro Anual Projetado',       value: R(lucroAnual,0),      sub: 'projeção 12 meses (sem crescimento)',                           cls:'', color: lucroAnual>=0?'var(--primary)':'var(--danger)' },
+  ].map(k=>`
+    <div class="result-card ${k.cls}">
+      <div class="result-label">${k.label}</div>
+      <div class="result-value" ${k.color?`style="color:${k.color}"`:''}>  ${k.value}</div>
+      <div class="result-sub">${k.sub}</div>
+    </div>`).join('');
+
+  // ── Gráfico de sensibilidade por preço ──
+  const step   = Math.max(10, Math.round(preco > 0 ? preco / 10 : 50));
+  const minP   = Math.max(0, preco - 5 * step);
+  const prices = Array.from({length:11}, (_,i) => Math.round(minP + i * step));
+
+  const lucroArr  = prices.map(p => p*n*(1-tax/100) - custoTotal);
+  const margemArr = prices.map(p => p*n > 0 ? (p*n*(1-tax/100)-custoTotal)/(p*n)*100 : 0);
+
+  if (scenarioChart) scenarioChart.destroy();
+  scenarioChart = new Chart(document.getElementById('scenarioChart'), {
+    type:'bar',
+    data:{
+      labels: prices.map(p=>'R$'+p.toLocaleString('pt-BR')),
+      datasets:[
+        {
+          label:'Lucro Mensal (R$)',
+          data:lucroArr, yAxisID:'y',
+          backgroundColor: lucroArr.map(v=>v>=0?'rgba(22,163,74,0.7)':'rgba(239,68,68,0.65)'),
+          borderColor:     lucroArr.map(v=>v>=0?'#16a34a':'#ef4444'),
+          borderWidth:1, borderRadius:4,
+        },
+        {
+          type:'line',
+          label:'Margem Líquida (%)',
+          data:margemArr, yAxisID:'y2',
+          borderColor:'#3b82f6', pointBackgroundColor:'#3b82f6',
+          borderWidth:2.5, pointRadius:4, fill:false,
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'bottom', labels:{boxWidth:11, font:{size:11}} },
+        tooltip:{
+          callbacks:{
+            label: c => c.datasetIndex===0
+              ? ` Lucro: ${R(c.raw,0)}`
+              : ` Margem: ${c.raw.toFixed(1)}%`
+          }
+        }
+      },
+      scales:{
+        x:{ grid:{display:false}, ticks:{font:{size:10}} },
+        y:{ position:'left', grid:{color:'#f1f5f9'}, ticks:{callback:v=>'R$'+v.toLocaleString('pt-BR')},
+            title:{display:true, text:'Lucro Mensal (R$)', font:{size:10}, color:'#64748b'} },
+        y2:{ position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>v.toFixed(0)+'%'},
+             title:{display:true, text:'Margem Líquida (%)', font:{size:10}, color:'#3b82f6'} }
+      }
+    }
+  });
+
+  // ── Tabela de sensibilidade por Nº clientes ──
+  const sensClients = [1,5,10,15,20,30,50,75,100,150,200];
+  const nd = v => `<span style="color:var(--muted);font-style:italic">${v}</span>`;
+  document.getElementById('sc-sens-tbody').innerHTML = sensClients.map(nc => {
+    const ct  = totalMonthly(nc, flatEff, perUser);
+    const rb  = preco * nc;
+    const imp = rb * tax / 100;
+    const lc  = rb - imp - ct;
+    const mg  = rb > 0 ? lc/rb*100 : -Infinity;
+    const ok  = lc >= 0;
+    const rowStyle = nc === n ? 'background:#f0fdf4;font-weight:700;' : '';
+    return `<tr style="${rowStyle}">
+      <td>${nc}${nc===n?' ←':''}</td>
+      <td class="right">${R(rb,0)}</td>
+      <td class="right" style="color:#b45309;">${R(imp,0)}</td>
+      <td class="right">${R(ct,0)}</td>
+      <td class="right" style="color:${ok?'var(--primary)':'var(--danger)'};">${R(lc,0)}</td>
+      <td class="right" style="color:${mg>=20?'var(--primary)':mg>=0?'#d97706':'var(--danger)'};">${isFinite(mg)?mg.toFixed(1)+'%':'—'}</td>
+      <td><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:${ok?'#dcfce7':'#fee2e2'};color:${ok?'#15803d':'#b91c1c'}">${ok?'✅ Viável':'⚠️ Inviável'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────
+loadData();
+</script>
+</body>
+</html>
